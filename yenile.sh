@@ -2,7 +2,22 @@
 # 60 günlük Instagram anahtarının süresini uzatır. Yeni anahtar farklıysa GH_SECRETS_TOKEN ile IG_TOKEN sırrı güncellenir.
 set -euo pipefail
 if [[ "$IG_TOKEN" == EAA* ]]; then
-  echo "::warning::Facebook türü anahtar bu betikle yenilenmez; süresi Meta Access Token Debugger'dan kontrol edilmeli."
+  # Facebook türü anahtar bu yolla yenilenmez; yalnız son kullanma tarihi bildirilir.
+  bilgi=$(curl -sS -G https://graph.facebook.com/debug_token \
+    --data-urlencode "input_token=$IG_TOKEN" --data-urlencode "access_token=$IG_TOKEN")
+  son=$(jq -r '.data.expires_at // empty' <<<"$bilgi")
+  veri=$(jq -r '.data.data_access_expires_at // 0' <<<"$bilgi")
+  tur=$(jq -r '.data.type // "bilinmiyor"' <<<"$bilgi")
+  [ "$veri" != 0 ] && echo "Veri erişimi bitişi: $(date -u -d "@$veri" +%F)"
+  if [ -z "$son" ]; then
+    echo "::warning::Anahtarın süresi okunamadı: $(jq -r '.error.message // .data.error.message // "bilinmeyen hata"' <<<"$bilgi")"
+  elif [ "$son" = 0 ]; then
+    echo "::notice::Anahtar süresiz (tür: $tur)."
+  else
+    kalan=$(( (son - $(date +%s)) / 86400 ))
+    echo "::notice::Anahtar bitişi: $(date -u -d "@$son" '+%F %H:%M') UTC (tür: $tur, kalan gün: $kalan)."
+    if [ "$kalan" -lt 10 ]; then echo "::error::IG_TOKEN süresi dolmak üzere; yeni anahtar üretip sırrı güncelleyin."; exit 1; fi
+  fi
   exit 0
 fi
 cevap=$(curl -sS -G https://graph.instagram.com/refresh_access_token \
