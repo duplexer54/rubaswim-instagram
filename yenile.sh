@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # 60 günlük Instagram anahtarının süresini uzatır. Yeni anahtar farklıysa GH_SECRETS_TOKEN ile IG_TOKEN sırrı güncellenir.
 set -euo pipefail
+if [[ "$IG_TOKEN" == EAA* ]]; then
+  echo "::warning::Facebook türü anahtar bu betikle yenilenmez; süresi Meta Access Token Debugger'dan kontrol edilmeli."
+  exit 0
+fi
 cevap=$(curl -sS -G https://graph.instagram.com/refresh_access_token \
   -d grant_type=ig_refresh_token --data-urlencode "access_token=$IG_TOKEN")
 yeni=$(jq -r '.access_token // empty' <<<"$cevap")

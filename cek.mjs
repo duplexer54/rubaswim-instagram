@@ -2,9 +2,16 @@
 // Erişim anahtarı yalnız IG_TOKEN ortam değişkeninden okunur ve hiçbir yere yazdırılmaz.
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const API = 'https://graph.instagram.com';
-const anahtar = process.env.IG_TOKEN;
+const anahtar = process.env.IG_TOKEN?.trim();
 if (!anahtar) throw new Error('IG_TOKEN tanımlı değil.');
+
+// "IG…" Instagram girişi anahtarı, "EAA…" Facebook girişi (birleşik giriş) anahtarıdır; adresleri farklıdır.
+const facebook = anahtar.startsWith('EAA');
+if (!facebook && !anahtar.startsWith('IG'))
+  throw new Error(`IG_TOKEN erişim anahtarına benzemiyor (uzunluk ${anahtar.length}). Anahtarı yeniden kopyalayıp sırrı güncelleyin.`);
+console.log(`Anahtar türü: ${facebook ? 'Facebook' : 'Instagram'}, uzunluk ${anahtar.length}`);
+const API = facebook ? 'https://graph.facebook.com/v25.0' : 'https://graph.instagram.com';
+const HESAP = facebook ? '17841462711297156' : 'me'; // @rubaswim Instagram hesap kimliği
 
 async function al(yol, parametreler) {
   const adres = new URL(API + yol);
@@ -15,7 +22,7 @@ async function al(yol, parametreler) {
   return veri;
 }
 
-const { data } = await al('/me/media', {
+const { data } = await al(`/${HESAP}/media`, {
   fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp',
   limit: '24',
 });
