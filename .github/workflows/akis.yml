@@ -1,0 +1,60 @@
+name: Instagram akışı
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: akis
+  cancel-in-progress: false
+
+jobs:
+  akis:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    env:
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      ANAHTAR_VAR: ${{ secrets.IG_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Anahtar kontrolü
+        if: env.ANAHTAR_VAR != 'true'
+        run: echo "::notice::IG_TOKEN henüz eklenmedi; akış yayınlanmadı."
+
+      - name: Gönderileri çek
+        if: env.ANAHTAR_VAR == 'true'
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: node cek.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        if: env.ANAHTAR_VAR == 'true'
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v4
+        if: env.ANAHTAR_VAR == 'true'
+
+      - name: Anahtarı yenile
+        if: env.ANAHTAR_VAR == 'true'
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: ./yenile.sh
+
+      # GitHub, 60 gün hareketsiz kalan açık depoda zamanlanmış görevi durdurur.
+      - name: Depoyu etkin tut
+        if: always()
+        run: |
+          if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt $(( 45 * 86400 )) ]; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit --allow-empty -m "Görevi etkin tut"
+            git push
+          fi
