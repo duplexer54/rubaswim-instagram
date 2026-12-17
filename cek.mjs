@@ -24,7 +24,7 @@ async function al(yol, parametreler) {
 
 const { data } = await al(`/${HESAP}/media`, {
   fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp',
-  limit: '24',
+  limit: '100',
 });
 
 await mkdir('site/medya', { recursive: true });
