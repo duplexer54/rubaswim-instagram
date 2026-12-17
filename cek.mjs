@@ -22,10 +22,19 @@ async function al(yol, parametreler) {
   return veri;
 }
 
-const { data } = await al(`/${HESAP}/media`, {
-  fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp',
-  limit: '100',
-});
+// Instagram listeyi parça parça verebilir; 100 paylaşıma ya da listenin sonuna kadar devam edilir.
+const data = [];
+let sonraki;
+do {
+  const parca = await al(`/${HESAP}/media`, {
+    fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp',
+    limit: '50',
+    ...(sonraki && { after: sonraki }),
+  });
+  data.push(...parca.data);
+  sonraki = parca.paging?.next ? parca.paging.cursors?.after : undefined;
+  console.log(`${data.length} paylaşım listelendi${sonraki ? ', devamı var' : ', liste bitti'}.`);
+} while (sonraki && data.length < 100);
 
 await mkdir('site/medya', { recursive: true });
 const posts = [];
